@@ -532,7 +532,7 @@ func TestPostgresCampaignRepositoryCompleteDeployment(t *testing.T) {
 	t.Run("rejects missing and non-pending campaigns", func(t *testing.T) {
 		cleanDatabase(t)
 		t.Cleanup(func() { cleanDatabase(t) })
-		_, err := campaignRepo.CompleteDeployment(t.Context(), uuid.New(), domain.BlockchainEvent{
+		err := campaignRepo.CompleteDeployment(t.Context(), uuid.New(), domain.BlockchainEvent{
 			ID:          uuid.New(),
 			TxHash:      "0xDeployTx",
 			LogIndex:    0,
