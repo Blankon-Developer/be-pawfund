@@ -28,6 +28,10 @@
       "description": "Browse public campaigns and see who has donated to them."
     },
     {
+      "name": "Webhooks",
+      "description": "Inbound blockchain activity. Alchemy pushes Pawfund contract logs, which update donations, withdrawals, refunds, and campaign totals and status."
+    },
+    {
       "name": "File Uploads",
       "description": "Generate presigned URLs for uploading images to a staging prefix (tmp/profiles or tmp/campaigns). Commit endpoints copy the object to profiles/ or campaigns/ after the related action succeeds."
     }
@@ -1056,6 +1060,284 @@
           }
         ],
         "operationId": "get_campaigns-id-donors"
+      }
+    },
+    "/webhooks/alchemy": {
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Receive Alchemy Custom Webhook",
+        "description": "Receives an Alchemy Custom Webhook (GraphQL) delivery for one block. The request must carry X-Alchemy-Signature, the hex HMAC-SHA256 of the raw body keyed with ALCHEMY_WEBHOOK_SIGNING_KEY; no bearer token is used. Logs not emitted by PAWFUND_ADDRESS or with an unknown topic0 are ignored. CampaignCreated, DonationReceived, Withdrawal, CampaignCancelled, and RefundClaimed logs are stored once per (tx hash, log index), so redeliveries return 200 and count as duplicates. Campaign raised amount and donor count follow the newest DonationReceived log by block number, then log index, so late deliveries never roll them back. Logs for a campaign id the backend does not know are skipped. A 500 response means at least one log could be applied on a retry, such as a cancellation received before its campaign's creation; Alchemy retries it.",
+        "operationId": "post_webhooks-alchemy",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Alchemy-Signature",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+            "description": "Hex HMAC-SHA256 of the raw request body keyed with the webhook signing key."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "webhookId": { "type": "string" },
+                  "id": { "type": "string" },
+                  "createdAt": { "type": "string", "format": "date-time" },
+                  "type": { "type": "string", "example": "GRAPHQL" },
+                  "event": {
+                    "type": "object",
+                    "properties": {
+                      "data": {
+                        "type": "object",
+                        "properties": {
+                          "block": {
+                            "type": "object",
+                            "properties": {
+                              "hash": { "type": "string" },
+                              "number": {
+                                "description": "Block number as a JSON integer, decimal string, or 0x-prefixed hex string.",
+                                "oneOf": [{ "type": "integer" }, { "type": "string" }]
+                              },
+                              "timestamp": {
+                                "description": "Block time in Unix seconds as a JSON integer, decimal string, or 0x-prefixed hex string.",
+                                "oneOf": [{ "type": "integer" }, { "type": "string" }]
+                              },
+                              "logs": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "index": {
+                                      "description": "Log index within the block.",
+                                      "oneOf": [{ "type": "integer" }, { "type": "string" }]
+                                    },
+                                    "topics": { "type": "array", "items": { "type": "string" } },
+                                    "data": { "type": "string" },
+                                    "account": {
+                                      "type": "object",
+                                      "properties": { "address": { "type": "string" } },
+                                      "required": ["address"]
+                                    },
+                                    "transaction": {
+                                      "type": "object",
+                                      "properties": { "hash": { "type": "string" } },
+                                      "required": ["hash"]
+                                    }
+                                  },
+                                  "required": ["index", "topics", "data", "account", "transaction"]
+                                }
+                              }
+                            },
+                            "required": ["number", "timestamp", "logs"]
+                          }
+                        },
+                        "required": ["block"]
+                      },
+                      "sequenceNumber": { "type": "string" },
+                      "network": { "type": "string", "example": "BASE_SEPOLIA" }
+                    },
+                    "required": ["data"]
+                  }
+                },
+                "required": ["event"]
+              },
+              "example": {
+                "webhookId": "wh_octjglnywaupz6th",
+                "id": "whevt_ogrc5v64myey69ux",
+                "createdAt": "2026-11-29T06:00:02.000Z",
+                "type": "GRAPHQL",
+                "event": {
+                  "data": {
+                    "block": {
+                      "hash": "0x5d0e1c4f3b8a2e7d9c6b1a0f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b",
+                      "number": 31000000,
+                      "timestamp": 1795932000,
+                      "logs": [
+                        {
+                          "index": 7,
+                          "topics": [
+                            "0xdcb3618989129c8f18bc80a0a28ac23c551b2f6e82f90956c59eb5c76d31411d",
+                            "0x550e8400e29b41d4a71644665544000000000000000000000000000000000000",
+                            "0x00000000000000000000000000000000000000000000000000000000000000f1"
+                          ],
+                          "data": "0x00000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000077359400000000000000000000000000000000000000000000000000000000000000004",
+                          "account": { "address": "0x64bd5192cb735cb25c082db33730691e428fb9ab" },
+                          "transaction": {
+                            "hash": "0x9f1b6f0c2a4e3d5b7c8a9e0f1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d5e4",
+                            "index": 3,
+                            "status": 1
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "sequenceNumber": "10000000000578619000",
+                  "network": "BASE_SEPOLIA"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Every log in the block was applied, recognized as a duplicate, skipped, or ignored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "enum": ["success"] },
+                    "code": { "type": "string", "enum": ["WEBHOOK_PROCESSED"] },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "webhookId": { "type": "string" },
+                        "eventId": { "type": "string" },
+                        "blockNumber": { "type": "integer" },
+                        "received": { "type": "integer", "minimum": 0, "description": "Logs in the block." },
+                        "applied": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Pawfund campaign logs stored by this delivery."
+                        },
+                        "duplicates": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Logs already stored by an earlier delivery or the deployer."
+                        },
+                        "unknownCampaign": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Pawfund logs whose campaign id is not in the backend."
+                        },
+                        "ignored": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Logs from another contract or with an unhandled topic0."
+                        },
+                        "invalid": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Pawfund campaign logs that do not match the ABI and are skipped."
+                        },
+                        "failed": { "type": "integer", "minimum": 0, "description": "Always 0 on success." }
+                      },
+                      "required": [
+                        "webhookId",
+                        "eventId",
+                        "blockNumber",
+                        "received",
+                        "applied",
+                        "duplicates",
+                        "unknownCampaign",
+                        "ignored",
+                        "invalid",
+                        "failed"
+                      ]
+                    },
+                    "errors": { "type": "object", "nullable": true }
+                  },
+                  "required": ["status", "code", "message", "data", "errors"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not JSON, or event.data.block, its positive number and timestamp, or a log index is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "enum": ["error"] },
+                    "code": { "type": "string", "enum": ["INVALID_REQUEST"] },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "nullable": true },
+                    "errors": { "type": "object", "nullable": true }
+                  },
+                  "required": ["status", "code", "message", "data", "errors"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "X-Alchemy-Signature is missing or does not match the body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "enum": ["error"] },
+                    "code": { "type": "string", "enum": ["INVALID_SIGNATURE"] },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "nullable": true },
+                    "errors": { "type": "object", "nullable": true }
+                  },
+                  "required": ["status", "code", "message", "data", "errors"]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body exceeds the 5 MiB limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "enum": ["error"] },
+                    "code": { "type": "string", "enum": ["REQUEST_TOO_LARGE"] },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "nullable": true },
+                    "errors": { "type": "object", "nullable": true }
+                  },
+                  "required": ["status", "code", "message", "data", "errors"]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "At least one log was not applied and may succeed on a retry; logs already applied are deduplicated then.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "enum": ["error"] },
+                    "code": { "type": "string", "enum": ["INTERNAL_SERVER_ERROR"] },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "nullable": true },
+                    "errors": { "type": "object", "nullable": true }
+                  },
+                  "required": ["status", "code", "message", "data", "errors"]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ALCHEMY_WEBHOOK_SIGNING_KEY is not set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "enum": ["error"] },
+                    "code": { "type": "string", "enum": ["WEBHOOK_NOT_CONFIGURED"] },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "nullable": true },
+                    "errors": { "type": "object", "nullable": true }
+                  },
+                  "required": ["status", "code", "message", "data", "errors"]
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/fundraiser/{address}": {
