@@ -19,12 +19,12 @@ import (
 
 // Deployer runs the campaign deployment queue consumer.
 type Deployer struct {
-	DB              *sql.DB
-	Queue           *queue.QueueClient
-	consumer        *queue.Consumer
-	worker          *service.CampaignDeploymentWorker
-	closeChain      func() error
-	logger          *slog.Logger
+	DB         *sql.DB
+	Queue      *queue.QueueClient
+	consumer   *queue.Consumer
+	worker     *service.CampaignDeploymentWorker
+	closeChain func() error
+	logger     *slog.Logger
 }
 
 func NewDeployer(ctx context.Context, cfg config.DeployerConfig, logger *slog.Logger) (*Deployer, error) {

@@ -33,9 +33,9 @@ type AccessTokenIssuer interface {
 }
 
 type SupporterHandler struct {
-	service      SupporterService
-	tokenIssuer  AccessTokenIssuer
-	urlBuilder   *storage.PublicURLBuilder
+	service     SupporterService
+	tokenIssuer AccessTokenIssuer
+	urlBuilder  *storage.PublicURLBuilder
 	httpx.Responder
 }
 
