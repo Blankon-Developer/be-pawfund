@@ -309,7 +309,7 @@ func cleanDatabase(t *testing.T) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := testDatabase.ExecContext(ctx, "TRUNCATE TABLE users CASCADE"); err != nil {
+	if _, err := testDatabase.ExecContext(ctx, "TRUNCATE TABLE users, blockchain_events CASCADE"); err != nil {
 		t.Fatalf("clean test database: %v", err)
 	}
 }
