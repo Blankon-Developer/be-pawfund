@@ -838,7 +838,7 @@ func purgeQueue(t *testing.T, client *queue.QueueClient, queueName string) {
 	if err != nil {
 		t.Fatalf("open channel: %v", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 	if _, err := channel.QueuePurge(queueName, false); err != nil {
 		t.Fatalf("purge queue %s: %v", queueName, err)
 	}

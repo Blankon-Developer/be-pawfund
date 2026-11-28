@@ -85,7 +85,7 @@ func (r *PostgresCampaignRepository) ListPublic(
 	if err != nil {
 		return nil, 0, fmt.Errorf("repository: list public campaigns: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	campaigns := make([]domain.PublicCampaignListItem, 0)
 	for rows.Next() {
@@ -225,7 +225,7 @@ func (r *PostgresCampaignRepository) ListPublicDonorsByCampaignID(
 	if err != nil {
 		return nil, 0, fmt.Errorf("repository: list public campaign donors: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	donors := make([]domain.PublicCampaignDonor, 0)
 	for rows.Next() {
@@ -323,7 +323,7 @@ func (r *PostgresCampaignRepository) ListForFundraiser(
 	if err != nil {
 		return nil, 0, fmt.Errorf("repository: list campaigns for fundraiser: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	campaigns := make([]domain.Campaign, 0)
 	for rows.Next() {

@@ -157,7 +157,7 @@ func (r *PostgresSupporterRepository) ListDonationsByWalletAddress(
 	if err != nil {
 		return nil, true, fmt.Errorf("repository: list supporter donations: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	donations := make([]domain.Donation, 0)
 	for rows.Next() {
