@@ -328,6 +328,90 @@ func TestLoadCORSAllowedOrigins(t *testing.T) {
 	}
 }
 
+func TestLoadAlchemyWebhook(t *testing.T) {
+	validEnvironment := map[string]string{
+		"DATABASE_URL":            "postgres://test",
+		"JWT_SECRET":              strings.Repeat("s", 32),
+		"STORAGE_PUBLIC_BASE_URL": "https://storage.example.com/bucket",
+		"STORAGE_ENDPOINT":        "https://storage.example.com",
+		"STORAGE_ACCESS_KEY":      "access-key",
+		"STORAGE_SECRET_KEY":      "secret-key",
+		"STORAGE_BUCKET":          "bucket",
+		"CACHE_URL":               "redis://localhost:6379/0",
+		"CACHE_KEY_PREFIX":        "pawfund-test",
+		"QUEUE_URL":               "amqp://guest:guest@localhost:5672/",
+		"SIWE_DOMAIN":             "app.example.com",
+		"SIWE_URI":                "https://app.example.com/login",
+		"SIWE_CHAIN_ID":           "84532",
+	}
+	const pawfundAddress = "0x64bD5192cB735CB25C082Db33730691E428fb9AB"
+
+	tests := []struct {
+		name        string
+		environment map[string]string
+		wantKey     string
+		wantAddress string
+		wantErr     string
+	}{
+		{
+			name:        "webhook is disabled by default",
+			environment: validEnvironment,
+		},
+		{
+			name: "reads the signing key and Pawfund address",
+			environment: mergeEnvironment(validEnvironment, map[string]string{
+				"ALCHEMY_WEBHOOK_SIGNING_KEY": " whsec_test ",
+				"PAWFUND_ADDRESS":             pawfundAddress,
+			}),
+			wantKey:     "whsec_test",
+			wantAddress: pawfundAddress,
+		},
+		{
+			name: "allows a Pawfund address without a signing key",
+			environment: mergeEnvironment(validEnvironment, map[string]string{
+				"PAWFUND_ADDRESS": pawfundAddress,
+			}),
+			wantAddress: pawfundAddress,
+		},
+		{
+			name: "requires the Pawfund address with a signing key",
+			environment: mergeEnvironment(validEnvironment, map[string]string{
+				"ALCHEMY_WEBHOOK_SIGNING_KEY": "whsec_test",
+			}),
+			wantErr: "PAWFUND_ADDRESS is required when ALCHEMY_WEBHOOK_SIGNING_KEY is set",
+		},
+		{
+			name: "rejects an invalid Pawfund address",
+			environment: mergeEnvironment(validEnvironment, map[string]string{
+				"ALCHEMY_WEBHOOK_SIGNING_KEY": "whsec_test",
+				"PAWFUND_ADDRESS":             "0x1234",
+			}),
+			wantErr: "PAWFUND_ADDRESS must be a 0x-prefixed 20-byte hex address",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			cfg, err := load(func(key string) string { return test.environment[key] })
+			if test.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+					t.Fatalf("load() error = %v, want error containing %q", err, test.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("load() unexpected error: %v", err)
+			}
+			if cfg.AlchemyWebhookSigningKey != test.wantKey {
+				t.Errorf("AlchemyWebhookSigningKey = %q, want %q", cfg.AlchemyWebhookSigningKey, test.wantKey)
+			}
+			if cfg.PawfundAddress != test.wantAddress {
+				t.Errorf("PawfundAddress = %q, want %q", cfg.PawfundAddress, test.wantAddress)
+			}
+		})
+	}
+}
+
 func mergeEnvironment(base, override map[string]string) map[string]string {
 	merged := make(map[string]string, len(base)+len(override))
 	for key, value := range base {

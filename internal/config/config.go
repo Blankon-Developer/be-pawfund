@@ -38,6 +38,10 @@ type Config struct {
 	SIWEMessageTTL               time.Duration
 	JWTTTL                       time.Duration
 	CORSAllowedOrigins           []string
+	// AlchemyWebhookSigningKey verifies X-Alchemy-Signature. Empty disables the webhook endpoint.
+	AlchemyWebhookSigningKey string
+	// PawfundAddress is the Pawfund contract whose logs the webhook applies.
+	PawfundAddress string
 }
 
 func Load() (Config, error) {
@@ -61,6 +65,8 @@ func load(getenv func(string) string) (Config, error) {
 		QueueURL:                     strings.TrimSpace(getenv("QUEUE_URL")),
 		SIWEDomain:                   strings.TrimSpace(getenv("SIWE_DOMAIN")),
 		SIWEURI:                      strings.TrimSpace(getenv("SIWE_URI")),
+		AlchemyWebhookSigningKey:     strings.TrimSpace(getenv("ALCHEMY_WEBHOOK_SIGNING_KEY")),
+		PawfundAddress:               strings.TrimSpace(getenv("PAWFUND_ADDRESS")),
 	}
 
 	if cfg.HTTPAddr == "" {
@@ -151,6 +157,13 @@ func load(getenv func(string) string) (Config, error) {
 	cfg.CORSAllowedOrigins, err = parseCORSOrigins(getenv("CORS_ALLOWED_ORIGINS"))
 	if err != nil {
 		return Config{}, err
+	}
+
+	if cfg.PawfundAddress != "" && !isHexAddress(cfg.PawfundAddress) {
+		return Config{}, fmt.Errorf("config: PAWFUND_ADDRESS must be a 0x-prefixed 20-byte hex address")
+	}
+	if cfg.AlchemyWebhookSigningKey != "" && cfg.PawfundAddress == "" {
+		return Config{}, fmt.Errorf("config: PAWFUND_ADDRESS is required when ALCHEMY_WEBHOOK_SIGNING_KEY is set")
 	}
 
 	return cfg, nil
