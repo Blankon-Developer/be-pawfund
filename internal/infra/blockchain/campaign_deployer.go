@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// CampaignDeploymentParams is the on-chain input for creating a campaign instance.
+// CampaignDeploymentParams is the on-chain input for registering a campaign.
 type CampaignDeploymentParams struct {
 	CampaignID       uuid.UUID
 	FundraiserID     uuid.UUID
@@ -20,7 +20,8 @@ type CampaignDeploymentParams struct {
 	Title            string
 }
 
-// CampaignDeploymentResult is the observed outcome of a successful deployment.
+// CampaignDeploymentResult is the observed outcome of a successful registration.
+// ContractAddress is the Pawfund contract that holds the campaign, shared by every campaign.
 type CampaignDeploymentResult struct {
 	ContractAddress string
 	TxHash          string
@@ -29,16 +30,27 @@ type CampaignDeploymentResult struct {
 	EventCreatedAt  time.Time
 }
 
-// CampaignDeployer creates a campaign contract instance (for example via a factory).
+// CampaignDeployer registers a campaign on-chain (Pawfund.createCampaign).
 type CampaignDeployer interface {
 	DeployCampaign(ctx context.Context, params CampaignDeploymentParams) (CampaignDeploymentResult, error)
 }
 
-// StubCampaignDeployer simulates a factory deployment for development and tests.
-type StubCampaignDeployer struct{}
+// StubContractAddress is reported by the stub deployer when no Pawfund address is configured.
+const StubContractAddress = "0x0000000000000000000000000000000000000000"
 
-func NewStubCampaignDeployer() *StubCampaignDeployer {
-	return &StubCampaignDeployer{}
+// StubCampaignDeployer simulates campaign registration for development and tests.
+type StubCampaignDeployer struct {
+	contractAddress string
+}
+
+// NewStubCampaignDeployer reports contractAddress (the configured Pawfund address) for every
+// campaign, or StubContractAddress when it is empty.
+func NewStubCampaignDeployer(contractAddress string) *StubCampaignDeployer {
+	contractAddress = strings.TrimSpace(contractAddress)
+	if contractAddress == "" {
+		contractAddress = StubContractAddress
+	}
+	return &StubCampaignDeployer{contractAddress: contractAddress}
 }
 
 func (d *StubCampaignDeployer) DeployCampaign(
@@ -55,25 +67,13 @@ func (d *StubCampaignDeployer) DeployCampaign(
 		return CampaignDeploymentResult{}, fmt.Errorf("blockchain: stub deploy campaign: campaign id is required")
 	}
 
-	contractAddress := stubContractAddress(params.CampaignID)
-	txHash := stubTxHash(params.CampaignID)
-	now := time.Now().UTC()
-
 	return CampaignDeploymentResult{
-		ContractAddress: contractAddress,
-		TxHash:          txHash,
+		ContractAddress: d.contractAddress,
+		TxHash:          stubTxHash(params.CampaignID),
 		LogIndex:        0,
 		BlockNumber:     1,
-		EventCreatedAt:  now,
+		EventCreatedAt:  time.Now().UTC(),
 	}, nil
-}
-
-func stubContractAddress(campaignID uuid.UUID) string {
-	hex := strings.ReplaceAll(campaignID.String(), "-", "")
-	if len(hex) > 40 {
-		hex = hex[len(hex)-40:]
-	}
-	return "0x" + strings.Repeat("0", 40-len(hex)) + hex
 }
 
 func stubTxHash(campaignID uuid.UUID) string {

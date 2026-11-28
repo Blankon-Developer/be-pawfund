@@ -77,7 +77,7 @@ func NewDeployer(ctx context.Context, cfg config.DeployerConfig, logger *slog.Lo
 		cfg.DeploymentMode,
 		cfg.ChainID,
 		cfg.ChainRPCURL,
-		cfg.CampaignFactoryAddress,
+		cfg.PawfundAddress,
 		cfg.DeployerPrivateKey,
 		cfg.ConfirmTimeout,
 	)
@@ -88,6 +88,7 @@ func NewDeployer(ctx context.Context, cfg config.DeployerConfig, logger *slog.Lo
 	logger.Info(
 		"deployer chain adapter configured",
 		"deploymentMode", cfg.DeploymentMode,
+		"pawfundAddress", cfg.PawfundAddress,
 	)
 
 	return &Deployer{

@@ -63,7 +63,7 @@ func TestCampaignDeploymentWorkerHandleCompletesPendingCampaign(t *testing.T) {
 	worker := NewCampaignDeploymentWorker(
 		84532,
 		store,
-		blockchain.NewStubCampaignDeployer(),
+		blockchain.NewStubCampaignDeployer(""),
 		func() (uuid.UUID, error) { return uuid.MustParse("0198c123-4567-7abc-8123-456789abcdef"), nil },
 		logger,
 	)
@@ -92,7 +92,7 @@ func TestCampaignDeploymentWorkerHandleChainMismatchAcks(t *testing.T) {
 	worker := NewCampaignDeploymentWorker(
 		84532,
 		&campaignDeploymentRepositoryStub{},
-		blockchain.NewStubCampaignDeployer(),
+		blockchain.NewStubCampaignDeployer(""),
 		uuid.NewV7,
 		slog.Default(),
 	)
@@ -106,7 +106,7 @@ func TestCampaignDeploymentWorkerHandleMissingCampaignAcks(t *testing.T) {
 	worker := NewCampaignDeploymentWorker(
 		84532,
 		&campaignDeploymentRepositoryStub{findErr: repository.ErrCampaignNotFound},
-		blockchain.NewStubCampaignDeployer(),
+		blockchain.NewStubCampaignDeployer(""),
 		uuid.NewV7,
 		slog.Default(),
 	)

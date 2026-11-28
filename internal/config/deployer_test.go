@@ -76,12 +76,28 @@ func TestLoadDeployer(t *testing.T) {
 			wantError: "CHAIN_RPC_URL is required when DEPLOYMENT_MODE=live",
 		},
 		{
+			name: "requires Pawfund address for live mode",
+			environment: mergeEnvironment(validEnvironment, map[string]string{
+				"DEPLOYMENT_MODE":      "live",
+				"CHAIN_RPC_URL":        "https://sepolia.base.org",
+				"DEPLOYER_PRIVATE_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+			}),
+			wantError: "PAWFUND_ADDRESS is required when DEPLOYMENT_MODE=live",
+		},
+		{
+			name: "rejects invalid Pawfund address",
+			environment: mergeEnvironment(validEnvironment, map[string]string{
+				"PAWFUND_ADDRESS": "0x1234",
+			}),
+			wantError: "PAWFUND_ADDRESS must be a 0x-prefixed 20-byte hex address",
+		},
+		{
 			name: "accepts live deployment settings",
 			environment: mergeEnvironment(validEnvironment, map[string]string{
-				"DEPLOYMENT_MODE":          "live",
-				"CHAIN_RPC_URL":            "https://sepolia.base.org",
-				"CAMPAIGN_FACTORY_ADDRESS": "0x0000000000000000000000000000000000000001",
-				"DEPLOYER_PRIVATE_KEY":     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+				"DEPLOYMENT_MODE":      "live",
+				"CHAIN_RPC_URL":        "https://sepolia.base.org",
+				"PAWFUND_ADDRESS":      "0x0000000000000000000000000000000000000001",
+				"DEPLOYER_PRIVATE_KEY": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 			}),
 			wantHTTP:    defaultDeployerHTTPAddr,
 			wantChainID: 84532,
@@ -108,8 +124,8 @@ func TestLoadDeployer(t *testing.T) {
 			if tt.name == "defaults deployment mode to stub" && cfg.DeploymentMode != "stub" {
 				t.Fatalf("DeploymentMode = %q, want stub", cfg.DeploymentMode)
 			}
-			if tt.name == "accepts live deployment settings" && cfg.DeploymentMode != "live" {
-				t.Fatalf("DeploymentMode = %q, want live", cfg.DeploymentMode)
+			if tt.name == "accepts live deployment settings" && (cfg.DeploymentMode != "live" || cfg.PawfundAddress != tt.environment["PAWFUND_ADDRESS"]) {
+				t.Fatalf("live config = %#v", cfg)
 			}
 		})
 	}
