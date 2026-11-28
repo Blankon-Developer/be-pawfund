@@ -39,6 +39,7 @@ SIWE_CHAIN_ID=84532
 DEPLOYMENT_MODE=stub
 CHAIN_RPC_URL=https://sepolia.base.org
 PAWFUND_ADDRESS=
+ALCHEMY_WEBHOOK_SIGNING_KEY=
 DEPLOYER_PRIVATE_KEY=
 DEPLOYMENT_CONFIRM_TIMEOUT=2m
 SIWE_MESSAGE_TTL=5m
@@ -73,6 +74,49 @@ address, and the operator private key to call
 Every campaign lives in the single `Pawfund` contract from `sc-pawfund-monolith`
 and is keyed by its backend UUID encoded as `bytes16`, so all campaigns share
 `PAWFUND_ADDRESS` as their `contractAddress`.
+
+### Alchemy webhook
+
+On-chain activity reaches the API through one Alchemy Custom Webhook on the
+`Pawfund` contract, delivered to `POST /v1/webhooks/alchemy`. Set
+`ALCHEMY_WEBHOOK_SIGNING_KEY` to the webhook's signing key and `PAWFUND_ADDRESS`
+to the contract; while the key is empty the endpoint answers `503`. Each request
+must carry `X-Alchemy-Signature`, the hex HMAC-SHA256 of the raw body.
+
+The webhook's GraphQL query must select, for each block, `number`, `timestamp`,
+and its `logs` with `index`, `topics`, `data`, `account { address }`, and
+`transaction { hash }`, for example:
+
+```graphql
+{
+  block {
+    hash
+    number
+    timestamp
+    logs(filter: { addresses: ["<PAWFUND_ADDRESS>"], topics: [] }) {
+      index
+      topics
+      data
+      account { address }
+      transaction { hash index status }
+    }
+  }
+}
+```
+
+`CampaignCreated`, `DonationReceived`, `Withdrawal`, `CampaignCancelled`, and
+`RefundClaimed` logs are stored once per transaction hash and log index, so
+redeliveries are harmless. Donations are linked to a registered supporter by
+wallet, and campaign `raised_amount` and `donor_count` follow the newest
+donation log (block number, then log index). Logs from other contracts, other
+events, and unknown campaign ids are skipped with a `200`. A `500` means a log
+can still succeed on retry (for example a cancellation seen before the
+campaign's creation), and Alchemy retries it.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `ALCHEMY_WEBHOOK_SIGNING_KEY` | no | Enables the webhook endpoint (never commit) |
+| `PAWFUND_ADDRESS` | with the key | Only logs from this contract are applied |
 
 ### Deployer configuration
 
