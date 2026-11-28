@@ -16,15 +16,15 @@ const (
 
 // DeployerConfig holds settings for the campaign deployment worker process.
 type DeployerConfig struct {
-	HTTPAddr               string
-	DatabaseURL            string
-	QueueURL               string
-	ChainID                int
-	DeploymentMode         string
-	ChainRPCURL            string
-	CampaignFactoryAddress string
-	DeployerPrivateKey     string
-	ConfirmTimeout         time.Duration
+	HTTPAddr           string
+	DatabaseURL        string
+	QueueURL           string
+	ChainID            int
+	DeploymentMode     string
+	ChainRPCURL        string
+	PawfundAddress     string
+	DeployerPrivateKey string
+	ConfirmTimeout     time.Duration
 }
 
 // LoadDeployer reads deployer environment variables. It intentionally does not
@@ -35,13 +35,13 @@ func LoadDeployer() (DeployerConfig, error) {
 
 func loadDeployer(getenv func(string) string) (DeployerConfig, error) {
 	cfg := DeployerConfig{
-		HTTPAddr:               strings.TrimSpace(getenv("DEPLOYER_HTTP_ADDR")),
-		DatabaseURL:            strings.TrimSpace(getenv("DATABASE_URL")),
-		QueueURL:               strings.TrimSpace(getenv("QUEUE_URL")),
-		DeploymentMode:         strings.ToLower(strings.TrimSpace(getenv("DEPLOYMENT_MODE"))),
-		ChainRPCURL:            strings.TrimSpace(getenv("CHAIN_RPC_URL")),
-		CampaignFactoryAddress: strings.TrimSpace(getenv("CAMPAIGN_FACTORY_ADDRESS")),
-		DeployerPrivateKey:     strings.TrimSpace(getenv("DEPLOYER_PRIVATE_KEY")),
+		HTTPAddr:           strings.TrimSpace(getenv("DEPLOYER_HTTP_ADDR")),
+		DatabaseURL:        strings.TrimSpace(getenv("DATABASE_URL")),
+		QueueURL:           strings.TrimSpace(getenv("QUEUE_URL")),
+		DeploymentMode:     strings.ToLower(strings.TrimSpace(getenv("DEPLOYMENT_MODE"))),
+		ChainRPCURL:        strings.TrimSpace(getenv("CHAIN_RPC_URL")),
+		PawfundAddress:     strings.TrimSpace(getenv("PAWFUND_ADDRESS")),
+		DeployerPrivateKey: strings.TrimSpace(getenv("DEPLOYER_PRIVATE_KEY")),
 	}
 
 	if cfg.HTTPAddr == "" {
@@ -72,14 +72,18 @@ func loadDeployer(getenv func(string) string) (DeployerConfig, error) {
 		return DeployerConfig{}, err
 	}
 
+	if cfg.PawfundAddress != "" && !isHexAddress(cfg.PawfundAddress) {
+		return DeployerConfig{}, fmt.Errorf("config: PAWFUND_ADDRESS must be a 0x-prefixed 20-byte hex address")
+	}
+
 	switch cfg.DeploymentMode {
 	case "stub":
 	case "live":
 		if cfg.ChainRPCURL == "" {
 			return DeployerConfig{}, fmt.Errorf("config: CHAIN_RPC_URL is required when DEPLOYMENT_MODE=live")
 		}
-		if cfg.CampaignFactoryAddress == "" {
-			return DeployerConfig{}, fmt.Errorf("config: CAMPAIGN_FACTORY_ADDRESS is required when DEPLOYMENT_MODE=live")
+		if cfg.PawfundAddress == "" {
+			return DeployerConfig{}, fmt.Errorf("config: PAWFUND_ADDRESS is required when DEPLOYMENT_MODE=live")
 		}
 		if cfg.DeployerPrivateKey == "" {
 			return DeployerConfig{}, fmt.Errorf("config: DEPLOYER_PRIVATE_KEY is required when DEPLOYMENT_MODE=live")

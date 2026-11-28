@@ -146,7 +146,7 @@ func (c *Consumer) runSession(ctx context.Context, handler Handler) error {
 		}
 		return fmt.Errorf("queue: consume: open channel: %w", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 
 	sessionDone := make(chan struct{})
 	defer close(sessionDone)

@@ -38,7 +38,7 @@ func TestCampaignDeploymentWorkerActivatesPendingCampaign(t *testing.T) {
 	worker := service.NewCampaignDeploymentWorker(
 		campaignIntegrationChainID,
 		campaignRepo,
-		blockchain.NewStubCampaignDeployer(),
+		blockchain.NewStubCampaignDeployer(""),
 		uuid.NewV7,
 		nil,
 	)

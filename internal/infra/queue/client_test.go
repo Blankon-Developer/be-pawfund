@@ -33,7 +33,7 @@ func TestDialContextCancellationInterruptsHandshake(t *testing.T) {
 	if err != nil {
 		t.Fatalf("net.Listen() error = %v", err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 
 	serverDone := make(chan struct{})
 	defer close(serverDone)
@@ -42,7 +42,7 @@ func TestDialContextCancellationInterruptsHandshake(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		<-serverDone
 	}()
 
@@ -64,7 +64,7 @@ func TestReconnectDialAbortsWhenClientCloses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("net.Listen() error = %v", err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 
 	accepted := make(chan struct{})
 	serverDone := make(chan struct{})
@@ -74,7 +74,7 @@ func TestReconnectDialAbortsWhenClientCloses(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		close(accepted)
 		<-serverDone
 	}()

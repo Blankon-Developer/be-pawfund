@@ -125,7 +125,7 @@ func TestPublisherPublishesAfterReconnect(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Conn().Channel() after reconnect error = %v", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 
 	msg, ok, err := channel.Get(queueName, true)
 	if err != nil {
@@ -300,7 +300,7 @@ func declareTopology(t *testing.T, client *queue.QueueClient, topology queue.Top
 	if err != nil {
 		t.Fatalf("Conn().Channel() error = %v", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 
 	if err := queue.Declare(channel, topology); err != nil {
 		t.Fatalf("Declare() error = %v", err)
@@ -318,7 +318,7 @@ func cleanupDurableTopology(t *testing.T, client *queue.QueueClient, queueName, 
 		if err != nil {
 			return
 		}
-		defer channel.Close()
+		defer func() { _ = channel.Close() }()
 		if queueName != "" {
 			_, _ = channel.QueueDelete(queueName, false, false, false)
 		}

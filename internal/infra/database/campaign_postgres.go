@@ -85,7 +85,7 @@ func (r *PostgresCampaignRepository) ListPublic(
 	if err != nil {
 		return nil, 0, fmt.Errorf("repository: list public campaigns: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	campaigns := make([]domain.PublicCampaignListItem, 0)
 	for rows.Next() {
@@ -101,9 +101,9 @@ func (r *PostgresCampaignRepository) ListPublic(
 	return campaigns, total, nil
 }
 
-func (r *PostgresCampaignRepository) FindPublicByContractAddress(
+func (r *PostgresCampaignRepository) FindPublicByID(
 	ctx context.Context,
-	contractAddress string,
+	campaignID uuid.UUID,
 ) (domain.PublicCampaignDetail, error) {
 	const query = `
 		SELECT
@@ -130,26 +130,26 @@ func (r *PostgresCampaignRepository) FindPublicByContractAddress(
 		FROM campaigns c
 		JOIN fundraisers f ON f.id = c.fundraiser_id
 		JOIN users u ON u.id = f.id
-		WHERE LOWER(c.contract_address) = LOWER($1)
+		WHERE c.id = $1
 			AND u.role = 'fundraiser'
 			AND u.deleted_at IS NULL
 			AND c.status IN ('active', 'completed', 'cancelled')
 			AND c.contract_address IS NOT NULL
 	`
 
-	campaign, err := scanPublicCampaignDetail(r.db.QueryRowContext(ctx, query, strings.TrimSpace(contractAddress)))
+	campaign, err := scanPublicCampaignDetail(r.db.QueryRowContext(ctx, query, campaignID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.PublicCampaignDetail{}, repository.ErrCampaignNotFound
 	}
 	if err != nil {
-		return domain.PublicCampaignDetail{}, fmt.Errorf("repository: find public campaign by contract address: %w", err)
+		return domain.PublicCampaignDetail{}, fmt.Errorf("repository: find public campaign by ID: %w", err)
 	}
 	return campaign, nil
 }
 
-func (r *PostgresCampaignRepository) ListPublicDonorsByContractAddress(
+func (r *PostgresCampaignRepository) ListPublicDonorsByCampaignID(
 	ctx context.Context,
-	contractAddress string,
+	campaignID uuid.UUID,
 	options domain.CampaignDonorListOptions,
 ) ([]domain.PublicCampaignDonor, int64, error) {
 	const findCampaign = `
@@ -157,15 +157,14 @@ func (r *PostgresCampaignRepository) ListPublicDonorsByContractAddress(
 		FROM campaigns c
 		JOIN fundraisers f ON f.id = c.fundraiser_id
 		JOIN users u ON u.id = f.id
-		WHERE LOWER(c.contract_address) = LOWER($1)
+		WHERE c.id = $1
 			AND u.role = 'fundraiser'
 			AND u.deleted_at IS NULL
 			AND c.status IN ('active', 'completed', 'cancelled')
 			AND c.contract_address IS NOT NULL
 	`
 
-	var campaignID uuid.UUID
-	if err := r.db.QueryRowContext(ctx, findCampaign, strings.TrimSpace(contractAddress)).Scan(&campaignID); err != nil {
+	if err := r.db.QueryRowContext(ctx, findCampaign, campaignID).Scan(&campaignID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, 0, repository.ErrCampaignNotFound
 		}
@@ -226,7 +225,7 @@ func (r *PostgresCampaignRepository) ListPublicDonorsByContractAddress(
 	if err != nil {
 		return nil, 0, fmt.Errorf("repository: list public campaign donors: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	donors := make([]domain.PublicCampaignDonor, 0)
 	for rows.Next() {
@@ -324,7 +323,7 @@ func (r *PostgresCampaignRepository) ListForFundraiser(
 	if err != nil {
 		return nil, 0, fmt.Errorf("repository: list campaigns for fundraiser: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	campaigns := make([]domain.Campaign, 0)
 	for rows.Next() {

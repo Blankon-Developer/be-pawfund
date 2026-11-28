@@ -57,7 +57,7 @@ func (p *Publisher) Publish(ctx context.Context, msg Message) error {
 	if err != nil {
 		return fmt.Errorf("queue: publish: %w", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 
 	if err := channel.Confirm(false); err != nil {
 		return fmt.Errorf("queue: publish: confirm mode: %w", err)

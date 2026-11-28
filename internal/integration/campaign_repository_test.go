@@ -208,7 +208,7 @@ func TestPostgresCampaignRepositoryFindByIDForFundraiser(t *testing.T) {
 	}
 }
 
-func TestPostgresCampaignRepositoryFindPublicByContractAddress(t *testing.T) {
+func TestPostgresCampaignRepositoryFindPublicByID(t *testing.T) {
 	cleanDatabase(t)
 	t.Cleanup(func() { cleanDatabase(t) })
 
@@ -237,9 +237,9 @@ func TestPostgresCampaignRepositoryFindPublicByContractAddress(t *testing.T) {
 		t.Fatalf("get public campaign address: %v", err)
 	}
 
-	found, err := campaignRepo.FindPublicByContractAddress(t.Context(), strings.ToLower(visibleAddress))
+	found, err := campaignRepo.FindPublicByID(t.Context(), visibleCampaignID)
 	if err != nil {
-		t.Fatalf("FindPublicByContractAddress() unexpected error: %v", err)
+		t.Fatalf("FindPublicByID() unexpected error: %v", err)
 	}
 	if found.ID != visibleCampaignID || found.FundraiserID != fundraiser.ID || found.FundraiserName != fundraiser.Name || found.FundraiserWalletAddress != fundraiser.WalletAddress {
 		t.Errorf("found public campaign identity = %#v", found)
@@ -260,7 +260,7 @@ func TestPostgresCampaignRepositoryFindPublicByContractAddress(t *testing.T) {
 	)
 	const hiddenAddress = "0xPendingCampaign"
 	mustAssignCampaignContractAddress(t, hiddenCampaignID, hiddenAddress)
-	_, err = campaignRepo.FindPublicByContractAddress(t.Context(), hiddenAddress)
+	_, err = campaignRepo.FindPublicByID(t.Context(), hiddenCampaignID)
 	if !errors.Is(err, repository.ErrCampaignNotFound) {
 		t.Errorf("pending campaign error = %v, want ErrCampaignNotFound", err)
 	}
@@ -277,7 +277,7 @@ func TestPostgresCampaignRepositoryFindPublicByContractAddress(t *testing.T) {
 	)
 	const failedAddress = "0xFailedCampaign"
 	mustAssignCampaignContractAddress(t, failedCampaignID, failedAddress)
-	_, err = campaignRepo.FindPublicByContractAddress(t.Context(), failedAddress)
+	_, err = campaignRepo.FindPublicByID(t.Context(), failedCampaignID)
 	if !errors.Is(err, repository.ErrCampaignNotFound) {
 		t.Errorf("failed campaign error = %v, want ErrCampaignNotFound", err)
 	}
@@ -285,18 +285,18 @@ func TestPostgresCampaignRepositoryFindPublicByContractAddress(t *testing.T) {
 	if _, err := testDatabase.ExecContext(t.Context(), `UPDATE users SET deleted_at = CURRENT_TIMESTAMP WHERE id = $1`, fundraiser.ID); err != nil {
 		t.Fatalf("soft-delete fundraiser fixture: %v", err)
 	}
-	_, err = campaignRepo.FindPublicByContractAddress(t.Context(), visibleAddress)
+	_, err = campaignRepo.FindPublicByID(t.Context(), visibleCampaignID)
 	if !errors.Is(err, repository.ErrCampaignNotFound) {
 		t.Errorf("deleted fundraiser error = %v, want ErrCampaignNotFound", err)
 	}
 
-	_, err = campaignRepo.FindPublicByContractAddress(t.Context(), "0xUnknownCampaign")
+	_, err = campaignRepo.FindPublicByID(t.Context(), uuid.New())
 	if !errors.Is(err, repository.ErrCampaignNotFound) {
 		t.Errorf("unknown campaign error = %v, want ErrCampaignNotFound", err)
 	}
 }
 
-func TestPostgresCampaignRepositoryListPublicDonorsByContractAddress(t *testing.T) {
+func TestPostgresCampaignRepositoryListPublicDonorsByCampaignID(t *testing.T) {
 	cleanDatabase(t)
 	t.Cleanup(func() { cleanDatabase(t) })
 
@@ -317,15 +317,6 @@ func TestPostgresCampaignRepositoryListPublicDonorsByContractAddress(t *testing.
 		2_100,
 		createdAt,
 	)
-	var contractAddress string
-	if err := testDatabase.QueryRowContext(
-		t.Context(),
-		`SELECT contract_address FROM campaigns WHERE id = $1`,
-		campaignID,
-	).Scan(&contractAddress); err != nil {
-		t.Fatalf("get campaign contract address: %v", err)
-	}
-
 	registeredImage := "profiles/registered-donor.png"
 	registered := newSupporter("registered-donor@example.com", "0xRegisteredDonor", &registeredImage)
 	deleted := newSupporter("deleted-donor@example.com", "0xDeletedDonor", nil)
@@ -345,13 +336,13 @@ func TestPostgresCampaignRepositoryListPublicDonorsByContractAddress(t *testing.
 		t.Fatalf("soft-delete donor profile: %v", err)
 	}
 
-	recent, recentTotal, err := campaignRepo.ListPublicDonorsByContractAddress(
+	recent, recentTotal, err := campaignRepo.ListPublicDonorsByCampaignID(
 		t.Context(),
-		strings.ToLower(contractAddress),
+		campaignID,
 		domain.CampaignDonorListOptions{Sort: domain.CampaignDonorListSortRecent, Page: 1, PageSize: 2},
 	)
 	if err != nil {
-		t.Fatalf("ListPublicDonorsByContractAddress(recent) unexpected error: %v", err)
+		t.Fatalf("ListPublicDonorsByCampaignID(recent) unexpected error: %v", err)
 	}
 	if recentTotal != 3 {
 		t.Errorf("recent donor total = %d, want 3", recentTotal)
@@ -366,13 +357,13 @@ func TestPostgresCampaignRepositoryListPublicDonorsByContractAddress(t *testing.
 		t.Errorf("registered donor = %#v", recent[1])
 	}
 
-	top, topTotal, err := campaignRepo.ListPublicDonorsByContractAddress(
+	top, topTotal, err := campaignRepo.ListPublicDonorsByCampaignID(
 		t.Context(),
-		contractAddress,
+		campaignID,
 		domain.CampaignDonorListOptions{Sort: domain.CampaignDonorListSortTop, Page: 1, PageSize: 2},
 	)
 	if err != nil {
-		t.Fatalf("ListPublicDonorsByContractAddress(top) unexpected error: %v", err)
+		t.Fatalf("ListPublicDonorsByCampaignID(top) unexpected error: %v", err)
 	}
 	if topTotal != 3 {
 		t.Errorf("top donor total = %d, want 3", topTotal)
@@ -381,9 +372,9 @@ func TestPostgresCampaignRepositoryListPublicDonorsByContractAddress(t *testing.
 		t.Errorf("top donors = %#v", top)
 	}
 
-	secondPage, secondPageTotal, err := campaignRepo.ListPublicDonorsByContractAddress(
+	secondPage, secondPageTotal, err := campaignRepo.ListPublicDonorsByCampaignID(
 		t.Context(),
-		contractAddress,
+		campaignID,
 		domain.CampaignDonorListOptions{Sort: domain.CampaignDonorListSortTop, Page: 2, PageSize: 2},
 	)
 	if err != nil || len(secondPage) != 1 || secondPage[0].WalletAddress != registered.WalletAddress || secondPageTotal != 3 {
@@ -400,17 +391,9 @@ func TestPostgresCampaignRepositoryListPublicDonorsByContractAddress(t *testing.
 		0,
 		createdAt.Add(time.Minute),
 	)
-	var emptyAddress string
-	if err := testDatabase.QueryRowContext(
+	empty, emptyTotal, err := campaignRepo.ListPublicDonorsByCampaignID(
 		t.Context(),
-		`SELECT contract_address FROM campaigns WHERE id = $1`,
 		emptyCampaignID,
-	).Scan(&emptyAddress); err != nil {
-		t.Fatalf("get empty campaign address: %v", err)
-	}
-	empty, emptyTotal, err := campaignRepo.ListPublicDonorsByContractAddress(
-		t.Context(),
-		emptyAddress,
 		domain.CampaignDonorListOptions{Sort: domain.CampaignDonorListSortRecent, Page: 1, PageSize: 10},
 	)
 	if err != nil || empty == nil || len(empty) != 0 || emptyTotal != 0 {
@@ -430,7 +413,7 @@ func TestPostgresCampaignRepositoryListPublicDonorsByContractAddress(t *testing.
 	const hiddenAddress = "0xHiddenDonorCampaign"
 	mustAssignCampaignContractAddress(t, hiddenCampaignID, hiddenAddress)
 	options := domain.CampaignDonorListOptions{Sort: domain.CampaignDonorListSortRecent, Page: 1, PageSize: 10}
-	if _, _, err := campaignRepo.ListPublicDonorsByContractAddress(t.Context(), hiddenAddress, options); !errors.Is(err, repository.ErrCampaignNotFound) {
+	if _, _, err := campaignRepo.ListPublicDonorsByCampaignID(t.Context(), hiddenCampaignID, options); !errors.Is(err, repository.ErrCampaignNotFound) {
 		t.Errorf("hidden campaign error = %v, want ErrCampaignNotFound", err)
 	}
 
@@ -446,10 +429,10 @@ func TestPostgresCampaignRepositoryListPublicDonorsByContractAddress(t *testing.
 	)
 	const failedAddress = "0xFailedHiddenDonorCampaign"
 	mustAssignCampaignContractAddress(t, failedCampaignID, failedAddress)
-	if _, _, err := campaignRepo.ListPublicDonorsByContractAddress(t.Context(), failedAddress, options); !errors.Is(err, repository.ErrCampaignNotFound) {
+	if _, _, err := campaignRepo.ListPublicDonorsByCampaignID(t.Context(), failedCampaignID, options); !errors.Is(err, repository.ErrCampaignNotFound) {
 		t.Errorf("failed campaign error = %v, want ErrCampaignNotFound", err)
 	}
-	if _, _, err := campaignRepo.ListPublicDonorsByContractAddress(t.Context(), "0xUnknown", options); !errors.Is(err, repository.ErrCampaignNotFound) {
+	if _, _, err := campaignRepo.ListPublicDonorsByCampaignID(t.Context(), uuid.New(), options); !errors.Is(err, repository.ErrCampaignNotFound) {
 		t.Errorf("unknown campaign error = %v, want ErrCampaignNotFound", err)
 	}
 }
@@ -532,7 +515,7 @@ func TestPostgresCampaignRepositoryCompleteDeployment(t *testing.T) {
 	t.Run("rejects missing and non-pending campaigns", func(t *testing.T) {
 		cleanDatabase(t)
 		t.Cleanup(func() { cleanDatabase(t) })
-		_, err := campaignRepo.CompleteDeployment(t.Context(), uuid.New(), domain.BlockchainEvent{
+		err := campaignRepo.CompleteDeployment(t.Context(), uuid.New(), domain.BlockchainEvent{
 			ID:          uuid.New(),
 			TxHash:      "0xDeployTx",
 			LogIndex:    0,

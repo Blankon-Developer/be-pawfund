@@ -33,9 +33,9 @@ type AccessTokenIssuer interface {
 }
 
 type SupporterHandler struct {
-	service      SupporterService
-	tokenIssuer  AccessTokenIssuer
-	urlBuilder   *storage.PublicURLBuilder
+	service     SupporterService
+	tokenIssuer AccessTokenIssuer
+	urlBuilder  *storage.PublicURLBuilder
 	httpx.Responder
 }
 
@@ -207,6 +207,7 @@ func (h *SupporterHandler) HandleGetMyDonations(w http.ResponseWriter, r *http.R
 		response = append(response, myDonationItemListResponse{
 			Amount: donation.Amount,
 			Campaign: myDonationCampaignItem{
+				ID:              donation.Campaign.ID,
 				Title:           donation.Campaign.Title,
 				ContractAddress: donation.Campaign.ContractAddress,
 			},

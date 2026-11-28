@@ -19,10 +19,10 @@ var (
 
 type CampaignRepository interface {
 	ListPublic(ctx context.Context, options domain.CampaignListOptions) ([]domain.PublicCampaignListItem, int64, error)
-	FindPublicByContractAddress(ctx context.Context, contractAddress string) (domain.PublicCampaignDetail, error)
-	ListPublicDonorsByContractAddress(
+	FindPublicByID(ctx context.Context, campaignID uuid.UUID) (domain.PublicCampaignDetail, error)
+	ListPublicDonorsByCampaignID(
 		ctx context.Context,
-		contractAddress string,
+		campaignID uuid.UUID,
 		options domain.CampaignDonorListOptions,
 	) ([]domain.PublicCampaignDonor, int64, error)
 	ListForFundraiser(

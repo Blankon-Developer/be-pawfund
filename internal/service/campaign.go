@@ -92,9 +92,9 @@ func (s *CampaignService) ListPublicCampaigns(
 
 func (s *CampaignService) GetPublicCampaignDetail(
 	ctx context.Context,
-	contractAddress string,
+	campaignID uuid.UUID,
 ) (domain.PublicCampaignDetail, error) {
-	campaign, err := s.repository.FindPublicByContractAddress(ctx, strings.TrimSpace(contractAddress))
+	campaign, err := s.repository.FindPublicByID(ctx, campaignID)
 	if err != nil {
 		if errors.Is(err, repository.ErrCampaignNotFound) {
 			return domain.PublicCampaignDetail{}, ErrCampaignNotFound
@@ -106,14 +106,10 @@ func (s *CampaignService) GetPublicCampaignDetail(
 
 func (s *CampaignService) ListPublicCampaignDonors(
 	ctx context.Context,
-	contractAddress string,
+	campaignID uuid.UUID,
 	options domain.CampaignDonorListOptions,
 ) ([]domain.PublicCampaignDonor, int64, error) {
-	donors, total, err := s.repository.ListPublicDonorsByContractAddress(
-		ctx,
-		strings.TrimSpace(contractAddress),
-		options,
-	)
+	donors, total, err := s.repository.ListPublicDonorsByCampaignID(ctx, campaignID, options)
 	if err != nil {
 		if errors.Is(err, repository.ErrCampaignNotFound) {
 			return nil, 0, ErrCampaignNotFound

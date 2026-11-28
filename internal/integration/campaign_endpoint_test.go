@@ -30,6 +30,9 @@ import (
 
 const campaignIntegrationChainID = 84532
 
+// integrationPawfundAddress is the single Pawfund contract shared by every live campaign fixture.
+const integrationPawfundAddress = "0x64bD5192cB735CB25C082Db33730691E428fb9AB"
+
 func TestCreateCampaignEndpoint(t *testing.T) {
 	cleanDatabase(t)
 	t.Cleanup(func() { cleanDatabase(t) })
@@ -607,7 +610,7 @@ func TestGetPublicCampaignDetailEndpoint(t *testing.T) {
 	}
 
 	router, _ := newCampaignIntegrationRouter(t)
-	response := requestPublicCampaignDetail(t, router, strings.ToLower(visibleAddress))
+	response := requestPublicCampaignDetail(t, router, visibleCampaignID.String())
 	if response.Code != http.StatusOK {
 		t.Fatalf("detail status = %d; body: %s", response.Code, response.Body.String())
 	}
@@ -652,7 +655,7 @@ func TestGetPublicCampaignDetailEndpoint(t *testing.T) {
 	)
 	const hiddenAddress = "0xPendingCampaign"
 	mustAssignCampaignContractAddress(t, hiddenCampaignID, hiddenAddress)
-	result := decodeAuthEndpointResult(t, requestPublicCampaignDetail(t, router, hiddenAddress))
+	result := decodeAuthEndpointResult(t, requestPublicCampaignDetail(t, router, hiddenCampaignID.String()))
 	if result.HTTPStatus != http.StatusNotFound || result.Code != "CAMPAIGN_NOT_FOUND" {
 		t.Errorf("pending public detail = %d/%q; body: %s", result.HTTPStatus, result.Code, result.Body)
 	}
@@ -669,14 +672,19 @@ func TestGetPublicCampaignDetailEndpoint(t *testing.T) {
 	)
 	const failedAddress = "0xFailedCampaign"
 	mustAssignCampaignContractAddress(t, failedCampaignID, failedAddress)
-	result = decodeAuthEndpointResult(t, requestPublicCampaignDetail(t, router, failedAddress))
+	result = decodeAuthEndpointResult(t, requestPublicCampaignDetail(t, router, failedCampaignID.String()))
 	if result.HTTPStatus != http.StatusNotFound || result.Code != "CAMPAIGN_NOT_FOUND" {
 		t.Errorf("failed public detail = %d/%q; body: %s", result.HTTPStatus, result.Code, result.Body)
 	}
 
-	result = decodeAuthEndpointResult(t, requestPublicCampaignDetail(t, router, "0xUnknownCampaign"))
+	result = decodeAuthEndpointResult(t, requestPublicCampaignDetail(t, router, uuid.NewString()))
 	if result.HTTPStatus != http.StatusNotFound || result.Code != "CAMPAIGN_NOT_FOUND" {
 		t.Errorf("unknown public detail = %d/%q; body: %s", result.HTTPStatus, result.Code, result.Body)
+	}
+
+	result = decodeAuthEndpointResult(t, requestPublicCampaignDetail(t, router, visibleAddress))
+	if result.HTTPStatus != http.StatusUnprocessableEntity || result.Code != "VALIDATION_ERROR" {
+		t.Errorf("contract address as campaign id = %d/%q; body: %s", result.HTTPStatus, result.Code, result.Body)
 	}
 }
 
@@ -698,15 +706,6 @@ func TestGetPublicCampaignDonorsEndpoint(t *testing.T) {
 		350,
 		createdAt,
 	)
-	var contractAddress string
-	if err := testDatabase.QueryRowContext(
-		t.Context(),
-		`SELECT contract_address FROM campaigns WHERE id = $1`,
-		campaignID,
-	).Scan(&contractAddress); err != nil {
-		t.Fatalf("get campaign contract address: %v", err)
-	}
-
 	imageObjectKey := "profiles/public-donor.png"
 	supporterRepo := database.NewPostgresSupporterRepository(testDatabase)
 	donor := newSupporter("public-donor@example.com", "0xPublicDonor", &imageObjectKey)
@@ -716,7 +715,7 @@ func TestGetPublicCampaignDonorsEndpoint(t *testing.T) {
 	mustCreateDonationForAddress(t, campaignID, nil, "0xGuest", 50, "0xGuestDonor", createdAt.Add(3*time.Hour), 12, 0)
 
 	router, _ := newCampaignIntegrationRouter(t)
-	response := requestPublicCampaignDonors(t, router, strings.ToLower(contractAddress), "?sortBy=top&page=1&pageSize=1")
+	response := requestPublicCampaignDonors(t, router, campaignID.String(), "?sortBy=top&page=1&pageSize=1")
 	if response.Code != http.StatusOK {
 		t.Fatalf("donor list status = %d; body: %s", response.Code, response.Body.String())
 	}
@@ -750,7 +749,7 @@ func TestGetPublicCampaignDonorsEndpoint(t *testing.T) {
 		t.Errorf("donor list item = %#v", envelope.Data[0])
 	}
 
-	emptyPage := requestPublicCampaignDonors(t, router, contractAddress, "?page=3&pageSize=1")
+	emptyPage := requestPublicCampaignDonors(t, router, campaignID.String(), "?page=3&pageSize=1")
 	var emptyEnvelope struct {
 		Data       json.RawMessage  `json:"data"`
 		Pagination httpx.Pagination `json:"pagination"`
@@ -763,7 +762,7 @@ func TestGetPublicCampaignDonorsEndpoint(t *testing.T) {
 		t.Errorf("empty donor page pagination = %#v, want %#v", emptyEnvelope.Pagination, wantEmptyPagination)
 	}
 
-	invalid := decodeAuthEndpointResult(t, requestPublicCampaignDonors(t, router, contractAddress, "?sortBy=largest&page=0&pageSize=101"))
+	invalid := decodeAuthEndpointResult(t, requestPublicCampaignDonors(t, router, "0xCampaign", "?sortBy=largest&page=0&pageSize=101"))
 	if invalid.HTTPStatus != http.StatusUnprocessableEntity || invalid.Code != "VALIDATION_ERROR" {
 		t.Errorf("invalid donor query = %d/%q; body: %s", invalid.HTTPStatus, invalid.Code, invalid.Body)
 	}
@@ -780,12 +779,12 @@ func TestGetPublicCampaignDonorsEndpoint(t *testing.T) {
 	)
 	const failedAddress = "0xFailedDonorCampaign"
 	mustAssignCampaignContractAddress(t, failedCampaignID, failedAddress)
-	failed := decodeAuthEndpointResult(t, requestPublicCampaignDonors(t, router, failedAddress, ""))
+	failed := decodeAuthEndpointResult(t, requestPublicCampaignDonors(t, router, failedCampaignID.String(), ""))
 	if failed.HTTPStatus != http.StatusNotFound || failed.Code != "CAMPAIGN_NOT_FOUND" {
 		t.Errorf("failed donor campaign = %d/%q; body: %s", failed.HTTPStatus, failed.Code, failed.Body)
 	}
 
-	notFound := decodeAuthEndpointResult(t, requestPublicCampaignDonors(t, router, "0xUnknownCampaign", ""))
+	notFound := decodeAuthEndpointResult(t, requestPublicCampaignDonors(t, router, uuid.NewString(), ""))
 	if notFound.HTTPStatus != http.StatusNotFound || notFound.Code != "CAMPAIGN_NOT_FOUND" {
 		t.Errorf("unknown donor campaign = %d/%q; body: %s", notFound.HTTPStatus, notFound.Code, notFound.Body)
 	}
@@ -839,7 +838,7 @@ func purgeQueue(t *testing.T, client *queue.QueueClient, queueName string) {
 	if err != nil {
 		t.Fatalf("open channel: %v", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 	if _, err := channel.QueuePurge(queueName, false); err != nil {
 		t.Fatalf("purge queue %s: %v", queueName, err)
 	}
@@ -943,10 +942,10 @@ func requestPublicCampaignList(
 func requestPublicCampaignDetail(
 	t *testing.T,
 	router http.Handler,
-	contractAddress string,
+	campaignID string,
 ) *httptest.ResponseRecorder {
 	t.Helper()
-	request := httptest.NewRequest(http.MethodGet, "/v1/campaigns/"+contractAddress, nil)
+	request := httptest.NewRequest(http.MethodGet, "/v1/campaigns/"+campaignID, nil)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 	return response
@@ -955,11 +954,11 @@ func requestPublicCampaignDetail(
 func requestPublicCampaignDonors(
 	t *testing.T,
 	router http.Handler,
-	contractAddress string,
+	campaignID string,
 	query string,
 ) *httptest.ResponseRecorder {
 	t.Helper()
-	request := httptest.NewRequest(http.MethodGet, "/v1/campaigns/"+contractAddress+"/donors"+query, nil)
+	request := httptest.NewRequest(http.MethodGet, "/v1/campaigns/"+campaignID+"/donors"+query, nil)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 	return response
@@ -1069,7 +1068,7 @@ func maybeCreateCampaignChainData(t *testing.T, status domain.CampaignStatus, cr
 	); err != nil {
 		t.Fatalf("prepare campaign blockchain event: %v", err)
 	}
-	return createdEventID, "0xCampaign" + createdEventID.String()
+	return createdEventID, integrationPawfundAddress
 }
 
 func mustAssignCampaignContractAddress(t *testing.T, campaignID uuid.UUID, address string) {

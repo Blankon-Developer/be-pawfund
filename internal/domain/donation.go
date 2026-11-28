@@ -1,6 +1,10 @@
 package domain
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type CampaignDonorListSort string
 
@@ -29,6 +33,7 @@ type DonationListOptions struct {
 }
 
 type DonationCampaign struct {
+	ID              uuid.UUID
 	Title           string
 	ContractAddress string
 }

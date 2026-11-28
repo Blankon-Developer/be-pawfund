@@ -10,6 +10,7 @@ import (
 	"github.com/Blankon-Developer/be-pawfund/internal/domain"
 	"github.com/Blankon-Developer/be-pawfund/internal/http/httpx"
 	"github.com/Blankon-Developer/be-pawfund/internal/service"
+	"github.com/google/uuid"
 )
 
 const (
@@ -144,8 +145,9 @@ func (r replaceSupporterProfileRequest) toProfileReplacement() domain.SupporterP
 }
 
 type myDonationCampaignItem struct {
-	Title           string `json:"title"`
-	ContractAddress string `json:"contractAddress"`
+	ID              uuid.UUID `json:"id"`
+	Title           string    `json:"title"`
+	ContractAddress string    `json:"contractAddress"`
 }
 
 type myDonationItemListResponse struct {

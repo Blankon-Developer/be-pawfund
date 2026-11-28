@@ -45,7 +45,7 @@ func TestDeployerHandleDeliveryInvalidMessageAcks(t *testing.T) {
 		worker: service.NewCampaignDeploymentWorker(
 			84532,
 			&deployerRepositoryStub{},
-			blockchain.NewStubCampaignDeployer(),
+			blockchain.NewStubCampaignDeployer(""),
 			uuid.NewV7,
 			logger,
 		),
@@ -89,7 +89,7 @@ func TestDeployerHandleDeliveryValidMessage(t *testing.T) {
 					Status:       domain.CampaignStatusPending,
 				},
 			},
-			blockchain.NewStubCampaignDeployer(),
+			blockchain.NewStubCampaignDeployer(""),
 			uuid.NewV7,
 			logger,
 		),

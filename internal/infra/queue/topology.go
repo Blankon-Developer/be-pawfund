@@ -37,7 +37,7 @@ func DeclareOn(client *QueueClient, topology Topology) error {
 	if err != nil {
 		return fmt.Errorf("queue: declare: %w", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 	return Declare(channel, topology)
 }
 

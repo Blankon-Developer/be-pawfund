@@ -32,7 +32,7 @@ func TestQueueClientConnectsAndDeclaresQueue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Conn().Channel() error = %v", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 
 	// Exclusive avoids RabbitMQ 4.x's deprecated transient_nonexcl_queues
 	// feature, which forbids non-durable, non-exclusive queues by default.
@@ -99,7 +99,7 @@ func TestQueueClientReconnectsAfterBrokerClosesConnection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Conn().Channel() after reconnect error = %v", err)
 	}
-	defer channel.Close()
+	defer func() { _ = channel.Close() }()
 }
 
 type mgmtConnection struct {
@@ -119,7 +119,7 @@ func listManagementConnections(ctx context.Context) ([]mgmtConnection, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list connections: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("list connections: unexpected status %s", resp.Status)
@@ -185,7 +185,7 @@ func forceCloseManagementConnection(t *testing.T, name string) error {
 	if err != nil {
 		return fmt.Errorf("delete connection: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("delete connection: unexpected status %s", resp.Status)
