@@ -12,6 +12,7 @@ import (
 	"github.com/Blankon-Developer/be-pawfund/internal/config"
 	"github.com/Blankon-Developer/be-pawfund/internal/http/handler"
 	appmiddleware "github.com/Blankon-Developer/be-pawfund/internal/http/middleware"
+	"github.com/Blankon-Developer/be-pawfund/internal/infra/blockchain"
 	"github.com/Blankon-Developer/be-pawfund/internal/infra/cache"
 	"github.com/Blankon-Developer/be-pawfund/internal/infra/database"
 	"github.com/Blankon-Developer/be-pawfund/internal/infra/queue"
@@ -29,6 +30,7 @@ type Application struct {
 	SupporterHandler   *handler.SupporterHandler
 	FundraiserHandler  *handler.FundraiserHandler
 	CampaignHandler    *handler.CampaignHandler
+	AlchemyWebhook     *handler.AlchemyWebhookHandler
 	Authenticate       func(http.Handler) http.Handler
 	CORSAllowedOrigins []string
 }
@@ -132,11 +134,24 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Applicat
 	)
 	uploadService := service.NewUploadService(putPresigner, uuid.NewV7)
 
+	// The webhook stays unconfigured (503) until ALCHEMY_WEBHOOK_SIGNING_KEY is set; config then
+	// guarantees PAWFUND_ADDRESS.
+	var chainLogApplier handler.ChainLogApplier
+	if cfg.AlchemyWebhookSigningKey != "" {
+		decoder, err := blockchain.NewPawfundEventDecoder(cfg.PawfundAddress)
+		if err != nil {
+			return fail(fmt.Errorf("app: initialize pawfund event decoder: %w", err))
+		}
+		chainRepository := database.NewPostgresChainEventRepository(db)
+		chainLogApplier = service.NewChainEventService(decoder, chainRepository, uuid.NewV7, logger)
+	}
+
 	supporterHandler := handler.NewSupporterHandler(supporterService, authService, urlBuilder, logger)
 	fundraiserHandler := handler.NewFundraiserHandler(fundraiserService, authService, urlBuilder, logger)
 	campaignHandler := handler.NewCampaignHandler(campaignService, urlBuilder, logger)
 	authHandler := handler.NewAuthHandler(authService, urlBuilder, cfg.SIWEChainID, logger)
 	uploadHandler := handler.NewUploadHandler(uploadService, logger)
+	alchemyWebhookHandler := handler.NewAlchemyWebhookHandler(cfg.AlchemyWebhookSigningKey, chainLogApplier, logger)
 
 	return &Application{
 		DB:                 db,
@@ -147,6 +162,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Applicat
 		SupporterHandler:   supporterHandler,
 		FundraiserHandler:  fundraiserHandler,
 		CampaignHandler:    campaignHandler,
+		AlchemyWebhook:     alchemyWebhookHandler,
 		Authenticate:       appmiddleware.Authenticate(jwtManager, logger),
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 	}, nil

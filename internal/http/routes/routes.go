@@ -36,6 +36,8 @@ func Setup(application *app.Application, logger *slog.Logger) http.Handler {
 		r.Get("/campaigns/{id}", application.CampaignHandler.HandleGetPublicCampaignDetail)
 		r.Get("/campaigns/{id}/donors", application.CampaignHandler.HandleGetPublicCampaignDonors)
 		r.Get("/fundraiser/{address}", application.FundraiserHandler.HandleGetPublicProfile)
+		// Authenticated by X-Alchemy-Signature instead of a bearer token.
+		r.Post("/webhooks/alchemy", application.AlchemyWebhook.HandleAlchemyWebhook)
 
 		r.Group(func(r chi.Router) {
 			r.Use(application.Authenticate)
