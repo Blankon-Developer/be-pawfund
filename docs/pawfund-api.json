@@ -876,11 +876,11 @@
         "operationId": "get_fundraiser-campaigns-id"
       }
     },
-    "/campaigns/{address}": {
+    "/campaigns/{id}": {
       "get": {
         "tags": ["Public Campaigns"],
         "summary": "Get Campaign Detail",
-		"description": "Get a public campaign with live on-chain status (active, completed, or cancelled) by its contract address. Contract address matching is case-insensitive.",
+		"description": "Get a public campaign with live on-chain status (active, completed, or cancelled) by its campaign ID. Every campaign lives in the single Pawfund contract, so contractAddress is the shared Pawfund address and the campaign ID (as bytes16) is the on-chain campaignId.",
         "responses": {
           "200": {
 			"description": "Campaign retrieved successfully.",
@@ -912,7 +912,7 @@
 						"goalAmount": { "type": "integer", "format": "int64", "description": "Atomic USDC units." },
 						"raisedAmount": { "type": "integer", "format": "int64", "description": "Atomic USDC units." },
 						"donorCount": { "type": "integer", "format": "int64" },
-                        "contractAddress": { "type": "string" },
+                        "contractAddress": { "type": "string", "description": "Pawfund contract address shared by every campaign. Call donate(bytes16 campaignId, uint256 amount) on it with this campaign ID." },
 						"endAt": { "type": "string", "format": "date-time" },
 						"createdAt": { "type": "string", "format": "date-time" },
 						"imageUrl": { "type": "string", "format": "uri" },
@@ -948,22 +948,23 @@
               }
             }
 		  },
-		  "404": { "description": "No public campaign with live on-chain status matches the supplied contract address." },
+		  "404": { "description": "No public campaign with live on-chain status matches the supplied campaign ID." },
+		  "422": { "description": "The campaign ID is not a valid UUID." },
 		  "500": { "description": "An unexpected server error occurred while retrieving the campaign." }
         },
         "parameters": [
           {
             "in": "path",
-            "name": "address",
-			"description": "Contract address of a public campaign with live on-chain status (active, completed, or cancelled). Matching is case-insensitive.",
-            "schema": { "type": "string" },
+            "name": "id",
+			"description": "ID of a public campaign with live on-chain status (active, completed, or cancelled).",
+            "schema": { "type": "string", "format": "uuid" },
             "required": true
           }
         ],
         "operationId": "get_campaigns-1"
       }
     },
-    "/campaigns/{address}/donors": {
+    "/campaigns/{id}/donors": {
       "get": {
         "tags": ["Public Campaigns"],
         "summary": "List Campaign Donors",
@@ -981,7 +982,7 @@
             }
           },
           "404": {
-            "description": "No public campaign with live on-chain status matches the supplied contract address.",
+            "description": "No public campaign with live on-chain status matches the supplied campaign ID.",
             "headers": {
               "Cache-Control": { "$ref": "#/components/headers/NoStoreCacheControl" }
             },
@@ -992,7 +993,7 @@
             }
           },
           "422": {
-            "description": "One or more sorting or pagination parameters are invalid.",
+            "description": "The campaign ID is not a valid UUID, or one or more sorting or pagination parameters are invalid.",
             "headers": {
               "Cache-Control": { "$ref": "#/components/headers/NoStoreCacheControl" }
             },
@@ -1017,9 +1018,9 @@
         "parameters": [
           {
             "in": "path",
-            "name": "address",
-            "description": "Contract address of a public campaign with live on-chain status (active, completed, or cancelled). Matching is case-insensitive.",
-            "schema": { "type": "string" },
+            "name": "id",
+            "description": "ID of a public campaign with live on-chain status (active, completed, or cancelled).",
+            "schema": { "type": "string", "format": "uuid" },
             "required": true
           },
           {
@@ -1054,7 +1055,7 @@
             }
           }
         ],
-        "operationId": "get_campaigns-address-donors"
+        "operationId": "get_campaigns-id-donors"
       }
     },
     "/fundraiser/{address}": {
@@ -2284,10 +2285,11 @@
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
+                    "id": { "type": "string", "format": "uuid", "description": "Campaign ID used by GET /campaigns/{id}." },
                     "title": { "type": "string" },
-                    "contractAddress": { "type": "string" }
+                    "contractAddress": { "type": "string", "description": "Pawfund contract address shared by every campaign." }
                   },
-                  "required": ["title", "contractAddress"]
+                  "required": ["id", "title", "contractAddress"]
                 },
                 "donatedOn": {
                   "type": "string",
@@ -2354,7 +2356,7 @@
             "type": "object",
             "properties": {
               "code": { "type": "string", "enum": ["CAMPAIGN_NOT_FOUND"] },
-              "message": { "type": "string", "default": "No public campaign was found for the requested contract address." }
+              "message": { "type": "string", "default": "No public campaign was found for the requested campaign id." }
             }
           }
         ]
@@ -2371,6 +2373,7 @@
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
+                  "id": { "type": "array", "items": { "type": "string" } },
                   "sortBy": { "type": "array", "items": { "type": "string" } },
                   "page": { "type": "array", "items": { "type": "string" } },
                   "pageSize": { "type": "array", "items": { "type": "string" } }
