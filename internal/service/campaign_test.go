@@ -25,6 +25,8 @@ func (s *campaignDeploymentPublisherStub) PublishCampaignDeployment(_ context.Co
 	return s.err
 }
 
+var publicCampaignID = uuid.MustParse("0198a123-4567-7abc-8123-456789abcdef")
+
 type campaignRepositoryStub struct {
 	created           domain.Campaign
 	err               error
@@ -46,7 +48,7 @@ type campaignRepositoryStub struct {
 	publicRetrieved   domain.PublicCampaignDetail
 	publicFindErr     error
 	publicFindCalls   int
-	publicAddress     string
+	publicID          uuid.UUID
 	publicDonors      []domain.PublicCampaignDonor
 	publicDonorsTotal int64
 	publicDonorsErr   error
@@ -71,25 +73,25 @@ func (s *campaignRepositoryStub) ListPublic(
 	return s.publicListed, s.publicListTotal, nil
 }
 
-func (s *campaignRepositoryStub) FindPublicByContractAddress(
+func (s *campaignRepositoryStub) FindPublicByID(
 	_ context.Context,
-	contractAddress string,
+	campaignID uuid.UUID,
 ) (domain.PublicCampaignDetail, error) {
 	s.publicFindCalls++
-	s.publicAddress = contractAddress
+	s.publicID = campaignID
 	if s.publicFindErr != nil {
 		return domain.PublicCampaignDetail{}, s.publicFindErr
 	}
 	return s.publicRetrieved, nil
 }
 
-func (s *campaignRepositoryStub) ListPublicDonorsByContractAddress(
+func (s *campaignRepositoryStub) ListPublicDonorsByCampaignID(
 	_ context.Context,
-	contractAddress string,
+	campaignID uuid.UUID,
 	options domain.CampaignDonorListOptions,
 ) ([]domain.PublicCampaignDonor, int64, error) {
 	s.publicDonorCalls++
-	s.publicAddress = contractAddress
+	s.publicID = campaignID
 	s.publicDonorOpts = options
 	if s.publicDonorsErr != nil {
 		return nil, 0, s.publicDonorsErr
@@ -482,7 +484,7 @@ func TestCampaignServiceGetPublicCampaignDetail(t *testing.T) {
 			}
 			campaignService := NewCampaignService(repo, nil, nil, nil, testCampaignChainID)
 
-			campaign, err := campaignService.GetPublicCampaignDetail(t.Context(), " 0xCaMpAiGn ")
+			campaign, err := campaignService.GetPublicCampaignDetail(t.Context(), publicCampaignID)
 
 			if test.wantError != nil {
 				if !errors.Is(err, test.wantError) {
@@ -494,8 +496,8 @@ func TestCampaignServiceGetPublicCampaignDetail(t *testing.T) {
 			} else if err != nil {
 				t.Fatalf("GetPublicCampaignDetail() unexpected error: %v", err)
 			}
-			if repo.publicFindCalls != 1 || repo.publicAddress != "0xCaMpAiGn" {
-				t.Errorf("repository input = calls:%d address:%q", repo.publicFindCalls, repo.publicAddress)
+			if repo.publicFindCalls != 1 || repo.publicID != publicCampaignID {
+				t.Errorf("repository input = calls:%d id:%s", repo.publicFindCalls, repo.publicID)
 			}
 			if test.wantError == nil && campaign.Title != "Emergency Rescue" {
 				t.Errorf("campaign = %#v", campaign)
@@ -527,7 +529,7 @@ func TestCampaignServiceListPublicCampaignDonors(t *testing.T) {
 			campaignService := NewCampaignService(repo, nil, nil, nil, testCampaignChainID)
 			options := domain.CampaignDonorListOptions{Sort: domain.CampaignDonorListSortTop, Page: 2, PageSize: 25}
 
-			donors, total, err := campaignService.ListPublicCampaignDonors(t.Context(), " 0xCaMpAiGn ", options)
+			donors, total, err := campaignService.ListPublicCampaignDonors(t.Context(), publicCampaignID, options)
 
 			if test.wantError != nil {
 				if !errors.Is(err, test.wantError) {
@@ -539,8 +541,8 @@ func TestCampaignServiceListPublicCampaignDonors(t *testing.T) {
 			} else if err != nil {
 				t.Fatalf("ListPublicCampaignDonors() unexpected error: %v", err)
 			}
-			if repo.publicDonorCalls != 1 || repo.publicAddress != "0xCaMpAiGn" || repo.publicDonorOpts != options {
-				t.Errorf("repository input = calls:%d address:%q options:%#v", repo.publicDonorCalls, repo.publicAddress, repo.publicDonorOpts)
+			if repo.publicDonorCalls != 1 || repo.publicID != publicCampaignID || repo.publicDonorOpts != options {
+				t.Errorf("repository input = calls:%d id:%s options:%#v", repo.publicDonorCalls, repo.publicID, repo.publicDonorOpts)
 			}
 			if test.wantError == nil && (len(donors) != 1 || donors[0].WalletAddress != "0xDonor" || total != 47) {
 				t.Errorf("donors = %#v total = %d", donors, total)

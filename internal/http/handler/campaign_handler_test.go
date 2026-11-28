@@ -40,7 +40,7 @@ type campaignServiceStub struct {
 	publicRetrieved   domain.PublicCampaignDetail
 	publicGetErr      error
 	publicGetCalls    int
-	publicAddress     string
+	publicID          uuid.UUID
 	publicDonors      []domain.PublicCampaignDonor
 	publicDonorsTotal int64
 	publicDonorsErr   error
@@ -67,10 +67,10 @@ func (s *campaignServiceStub) ListPublicCampaigns(
 
 func (s *campaignServiceStub) GetPublicCampaignDetail(
 	_ context.Context,
-	contractAddress string,
+	campaignID uuid.UUID,
 ) (domain.PublicCampaignDetail, error) {
 	s.publicGetCalls++
-	s.publicAddress = contractAddress
+	s.publicID = campaignID
 	if s.publicGetErr != nil {
 		return domain.PublicCampaignDetail{}, s.publicGetErr
 	}
@@ -79,11 +79,11 @@ func (s *campaignServiceStub) GetPublicCampaignDetail(
 
 func (s *campaignServiceStub) ListPublicCampaignDonors(
 	_ context.Context,
-	contractAddress string,
+	campaignID uuid.UUID,
 	options domain.CampaignDonorListOptions,
 ) ([]domain.PublicCampaignDonor, int64, error) {
 	s.publicDonorCalls++
-	s.publicAddress = contractAddress
+	s.publicID = campaignID
 	s.publicDonorOpts = options
 	if s.publicDonorsErr != nil {
 		return nil, 0, s.publicDonorsErr
@@ -577,7 +577,7 @@ func TestCampaignHandlerHandleGetPublicCampaignDetail(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		address      string
+		id           string
 		serviceError error
 		wantHTTP     int
 		wantCode     string
@@ -585,14 +585,21 @@ func TestCampaignHandlerHandleGetPublicCampaignDetail(t *testing.T) {
 	}{
 		{
 			name:      "returns a public live on-chain campaign",
-			address:   " 0xCaMpAiGn ",
+			id:        " " + strings.ToUpper(campaignID.String()) + " ",
 			wantHTTP:  http.StatusOK,
 			wantCode:  "CAMPAIGN_RETRIEVED",
 			wantCalls: 1,
 		},
 		{
+			name:      "rejects an id that is not a UUID",
+			id:        contractAddress,
+			wantHTTP:  http.StatusUnprocessableEntity,
+			wantCode:  "VALIDATION_ERROR",
+			wantCalls: 0,
+		},
+		{
 			name:         "maps a missing campaign",
-			address:      contractAddress,
+			id:           campaignID.String(),
 			serviceError: service.ErrCampaignNotFound,
 			wantHTTP:     http.StatusNotFound,
 			wantCode:     "CAMPAIGN_NOT_FOUND",
@@ -600,7 +607,7 @@ func TestCampaignHandlerHandleGetPublicCampaignDetail(t *testing.T) {
 		},
 		{
 			name:         "hides unexpected service failure",
-			address:      contractAddress,
+			id:           campaignID.String(),
 			serviceError: unexpectedFailure,
 			wantHTTP:     http.StatusInternalServerError,
 			wantCode:     "INTERNAL_SERVER_ERROR",
@@ -639,9 +646,9 @@ func TestCampaignHandlerHandleGetPublicCampaignDetail(t *testing.T) {
 				t.Fatalf("create public URL builder: %v", err)
 			}
 			handler := NewCampaignHandler(serviceStub, urlBuilder, slog.New(slog.NewTextHandler(io.Discard, nil)))
-			request := httptest.NewRequest(http.MethodGet, "/v1/campaigns/0xCaMpAiGn", nil)
+			request := httptest.NewRequest(http.MethodGet, "/v1/campaigns/"+campaignID.String(), nil)
 			routeContext := chi.NewRouteContext()
-			routeContext.URLParams.Add("address", test.address)
+			routeContext.URLParams.Add("id", test.id)
 			request = request.WithContext(context.WithValue(request.Context(), chi.RouteCtxKey, routeContext))
 			response := httptest.NewRecorder()
 
@@ -663,8 +670,8 @@ func TestCampaignHandlerHandleGetPublicCampaignDetail(t *testing.T) {
 			if test.wantHTTP != http.StatusOK {
 				return
 			}
-			if serviceStub.publicAddress != "0xCaMpAiGn" {
-				t.Errorf("service address = %q, want trimmed address", serviceStub.publicAddress)
+			if serviceStub.publicID != campaignID {
+				t.Errorf("service id = %s, want %s", serviceStub.publicID, campaignID)
 			}
 
 			var data publicCampaignDetailResponse
@@ -687,8 +694,11 @@ func TestCampaignHandlerHandleGetPublicCampaignDonors(t *testing.T) {
 	imageObjectKey := "profiles/friend photo.png"
 	unexpectedFailure := errors.New("database unavailable")
 
+	campaignID := uuid.MustParse("0198a123-4567-7abc-8123-456789abcdef")
+
 	tests := []struct {
 		name         string
+		id           string
 		query        string
 		donors       []domain.PublicCampaignDonor
 		serviceError error
@@ -727,6 +737,13 @@ func TestCampaignHandlerHandleGetPublicCampaignDonors(t *testing.T) {
 			wantCalls: 0,
 		},
 		{
+			name:      "rejects an id that is not a UUID",
+			id:        "0xCampaign",
+			wantHTTP:  http.StatusUnprocessableEntity,
+			wantCode:  "VALIDATION_ERROR",
+			wantCalls: 0,
+		},
+		{
 			name:         "maps a missing campaign",
 			serviceError: service.ErrCampaignNotFound,
 			wantHTTP:     http.StatusNotFound,
@@ -754,9 +771,13 @@ func TestCampaignHandlerHandleGetPublicCampaignDonors(t *testing.T) {
 				t.Fatalf("create public URL builder: %v", err)
 			}
 			handler := NewCampaignHandler(serviceStub, urlBuilder, slog.New(slog.NewTextHandler(io.Discard, nil)))
-			request := httptest.NewRequest(http.MethodGet, "/v1/campaigns/0xCampaign/donors"+test.query, nil)
+			id := test.id
+			if id == "" {
+				id = " " + campaignID.String() + " "
+			}
+			request := httptest.NewRequest(http.MethodGet, "/v1/campaigns/"+campaignID.String()+"/donors"+test.query, nil)
 			routeContext := chi.NewRouteContext()
-			routeContext.URLParams.Add("address", " 0xCampaign ")
+			routeContext.URLParams.Add("id", id)
 			request = request.WithContext(context.WithValue(request.Context(), chi.RouteCtxKey, routeContext))
 			response := httptest.NewRecorder()
 
@@ -778,8 +799,8 @@ func TestCampaignHandlerHandleGetPublicCampaignDonors(t *testing.T) {
 			if test.wantHTTP != http.StatusOK {
 				return
 			}
-			if serviceStub.publicAddress != "0xCampaign" {
-				t.Errorf("service address = %q, want trimmed address", serviceStub.publicAddress)
+			if serviceStub.publicID != campaignID {
+				t.Errorf("service id = %s, want %s", serviceStub.publicID, campaignID)
 			}
 			if test.query != "" && (serviceStub.publicDonorOpts.Sort != domain.CampaignDonorListSortTop || serviceStub.publicDonorOpts.Page != 2 || serviceStub.publicDonorOpts.PageSize != 25) {
 				t.Errorf("service options = %#v", serviceStub.publicDonorOpts)

@@ -25,10 +25,10 @@ const (
 type CampaignService interface {
 	Create(ctx context.Context, input service.CreateCampaignInput) (domain.Campaign, error)
 	ListPublicCampaigns(ctx context.Context, options domain.CampaignListOptions) ([]domain.PublicCampaignListItem, int64, error)
-	GetPublicCampaignDetail(ctx context.Context, contractAddress string) (domain.PublicCampaignDetail, error)
+	GetPublicCampaignDetail(ctx context.Context, campaignID uuid.UUID) (domain.PublicCampaignDetail, error)
 	ListPublicCampaignDonors(
 		ctx context.Context,
-		contractAddress string,
+		campaignID uuid.UUID,
 		options domain.CampaignDonorListOptions,
 	) ([]domain.PublicCampaignDonor, int64, error)
 	ListMyCampaigns(ctx context.Context, walletAddress string, options domain.CampaignListOptions) ([]domain.Campaign, int64, error)
@@ -104,14 +104,22 @@ func (h *CampaignHandler) HandleGetPublicCampaignList(w http.ResponseWriter, r *
 func (h *CampaignHandler) HandleGetPublicCampaignDetail(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 
-	campaign, err := h.service.GetPublicCampaignDetail(r.Context(), strings.TrimSpace(chi.URLParam(r, "address")))
+	campaignID, err := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
+	if err != nil {
+		h.ValidationError(w, httpx.FieldErrors{
+			"id": {"id must be a valid UUID!"},
+		})
+		return
+	}
+
+	campaign, err := h.service.GetPublicCampaignDetail(r.Context(), campaignID)
 	if err != nil {
 		if errors.Is(err, service.ErrCampaignNotFound) {
 			h.Error(
 				w,
 				http.StatusNotFound,
 				"CAMPAIGN_NOT_FOUND",
-				"No public campaign was found for the requested contract address.",
+				"No public campaign was found for the requested campaign id.",
 				nil,
 			)
 			return
@@ -151,24 +159,27 @@ func (h *CampaignHandler) HandleGetPublicCampaignDetail(w http.ResponseWriter, r
 func (h *CampaignHandler) HandleGetPublicCampaignDonors(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 
+	campaignID, idErr := uuid.Parse(strings.TrimSpace(chi.URLParam(r, "id")))
 	options, fieldErrors := campaignDonorListOptionsFromQuery(r.URL.Query())
+	if idErr != nil {
+		if fieldErrors == nil {
+			fieldErrors = make(httpx.FieldErrors)
+		}
+		fieldErrors.Add("id", "id must be a valid UUID!")
+	}
 	if fieldErrors != nil {
 		h.ValidationError(w, fieldErrors)
 		return
 	}
 
-	donors, totalItems, err := h.service.ListPublicCampaignDonors(
-		r.Context(),
-		strings.TrimSpace(chi.URLParam(r, "address")),
-		options,
-	)
+	donors, totalItems, err := h.service.ListPublicCampaignDonors(r.Context(), campaignID, options)
 	if err != nil {
 		if errors.Is(err, service.ErrCampaignNotFound) {
 			h.Error(
 				w,
 				http.StatusNotFound,
 				"CAMPAIGN_NOT_FOUND",
-				"No public campaign was found for the requested contract address.",
+				"No public campaign was found for the requested campaign id.",
 				nil,
 			)
 			return
