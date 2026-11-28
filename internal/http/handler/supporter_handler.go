@@ -207,6 +207,7 @@ func (h *SupporterHandler) HandleGetMyDonations(w http.ResponseWriter, r *http.R
 		response = append(response, myDonationItemListResponse{
 			Amount: donation.Amount,
 			Campaign: myDonationCampaignItem{
+				ID:              donation.Campaign.ID,
 				Title:           donation.Campaign.Title,
 				ContractAddress: donation.Campaign.ContractAddress,
 			},

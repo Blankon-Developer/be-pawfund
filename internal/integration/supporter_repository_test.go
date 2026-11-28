@@ -466,7 +466,7 @@ func TestPostgresSupporterRepositoryListDonationsByWalletAddress(t *testing.T) {
 	if len(firstPage) != 2 || firstPage[0].TxHash != "0xNewest" || firstPage[1].TxHash != "0xMiddle" {
 		t.Fatalf("first page = %#v", firstPage)
 	}
-	if firstPage[0].Amount != 3_000_000 || firstPage[0].Campaign.Title != "Emergency Rescue" || firstPage[0].Campaign.ContractAddress != contractAddress || !firstPage[0].DonatedAt.Equal(newest) {
+	if firstPage[0].Amount != 3_000_000 || firstPage[0].Campaign.ID != campaignID || firstPage[0].Campaign.Title != "Emergency Rescue" || firstPage[0].Campaign.ContractAddress != contractAddress || !firstPage[0].DonatedAt.Equal(newest) {
 		t.Errorf("first donation = %#v", firstPage[0])
 	}
 

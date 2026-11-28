@@ -18,6 +18,7 @@ import (
 	"github.com/Blankon-Developer/be-pawfund/internal/http/httpx"
 	"github.com/Blankon-Developer/be-pawfund/internal/infra/storage"
 	"github.com/Blankon-Developer/be-pawfund/internal/service"
+	"github.com/google/uuid"
 )
 
 type stubSupporterRegistrar struct {
@@ -647,6 +648,7 @@ func TestSupporterHandlerHandleGetMyDonations(t *testing.T) {
 	donation := domain.Donation{
 		Amount: 2_500_000,
 		Campaign: domain.DonationCampaign{
+			ID:              uuid.MustParse("0198a123-4567-7abc-8123-456789abcdef"),
 			Title:           "Emergency Rescue",
 			ContractAddress: "0xCampaign",
 		},
@@ -775,7 +777,7 @@ func TestSupporterHandlerHandleGetMyDonations(t *testing.T) {
 			if err := json.Unmarshal(decoded.Data, &data); err != nil {
 				t.Fatalf("decode donation data: %v", err)
 			}
-			if len(data) != 1 || data[0].Amount != donation.Amount || data[0].Campaign.Title != donation.Campaign.Title || data[0].Campaign.ContractAddress != donation.Campaign.ContractAddress || data[0].DonatedOn != "2026-08-11T08:30:45Z" || data[0].TxHash != donation.TxHash {
+			if len(data) != 1 || data[0].Amount != donation.Amount || data[0].Campaign.ID != donation.Campaign.ID || data[0].Campaign.Title != donation.Campaign.Title || data[0].Campaign.ContractAddress != donation.Campaign.ContractAddress || data[0].DonatedOn != "2026-08-11T08:30:45Z" || data[0].TxHash != donation.TxHash {
 				t.Errorf("donation response = %#v", data)
 			}
 		})

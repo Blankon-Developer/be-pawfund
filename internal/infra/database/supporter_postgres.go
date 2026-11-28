@@ -139,6 +139,7 @@ func (r *PostgresSupporterRepository) ListDonationsByWalletAddress(
 	const query = `
 		SELECT
 			d.amount,
+			c.id,
 			c.title,
 			c.contract_address,
 			be.created_at,
@@ -166,6 +167,7 @@ func (r *PostgresSupporterRepository) ListDonationsByWalletAddress(
 		)
 		if err := rows.Scan(
 			&donation.Amount,
+			&donation.Campaign.ID,
 			&donation.Campaign.Title,
 			&contractAddress,
 			&donation.DonatedAt,

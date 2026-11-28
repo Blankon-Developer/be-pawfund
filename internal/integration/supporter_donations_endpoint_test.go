@@ -12,6 +12,7 @@ import (
 
 	"github.com/Blankon-Developer/be-pawfund/internal/domain"
 	"github.com/Blankon-Developer/be-pawfund/internal/infra/database"
+	"github.com/google/uuid"
 )
 
 func TestGetMyDonationsEndpoint(t *testing.T) {
@@ -132,8 +133,9 @@ func TestGetMyDonationsEndpoint(t *testing.T) {
 			var data []struct {
 				Amount   int64 `json:"amount"`
 				Campaign struct {
-					Title           string `json:"title"`
-					ContractAddress string `json:"contractAddress"`
+					ID              uuid.UUID `json:"id"`
+					Title           string    `json:"title"`
+					ContractAddress string    `json:"contractAddress"`
 				} `json:"campaign"`
 				DonatedOn string `json:"donatedOn"`
 				TxHash    string `json:"txHash"`
@@ -141,7 +143,7 @@ func TestGetMyDonationsEndpoint(t *testing.T) {
 			if err := json.Unmarshal(result.Data, &data); err != nil {
 				t.Fatalf("decode donation response: %v", err)
 			}
-			if len(data) != 1 || data[0].TxHash != test.wantTxHash || data[0].Amount != 1_000_000 || data[0].Campaign.Title != "Emergency Rescue" || data[0].Campaign.ContractAddress == "" || data[0].DonatedOn != "2026-08-11T08:00:00Z" {
+			if len(data) != 1 || data[0].TxHash != test.wantTxHash || data[0].Amount != 1_000_000 || data[0].Campaign.ID == uuid.Nil || data[0].Campaign.Title != "Emergency Rescue" || data[0].Campaign.ContractAddress == "" || data[0].DonatedOn != "2026-08-11T08:00:00Z" {
 				t.Errorf("donation data = %#v", data)
 			}
 		})
