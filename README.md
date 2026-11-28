@@ -1,9 +1,10 @@
 # Pawfund Backend
 
-Backend for Pawfund: an HTTP API (`cmd/api`) and a separate campaign deployer
-worker (`cmd/deployer`) that consumes deployment tasks from RabbitMQ. Both
-processes read configuration from environment variables; export `.env` into
-your shell before running them (the binaries do not load `.env` automatically).
+Backend for Pawfund: an HTTP API (`cmd/api`), a separate campaign deployer
+worker (`cmd/deployer`) that consumes deployment tasks from RabbitMQ, and a
+one-off log backfill command (`cmd/backfill`). They read configuration from
+environment variables; export `.env` into your shell before running them (the
+binaries do not load `.env` automatically).
 
 API documentation is maintained in [docs/pawfund-api.json](docs/pawfund-api.json).
 
@@ -117,6 +118,28 @@ campaign's creation), and Alchemy retries it.
 | --- | --- | --- |
 | `ALCHEMY_WEBHOOK_SIGNING_KEY` | no | Enables the webhook endpoint (never commit) |
 | `PAWFUND_ADDRESS` | with the key | Only logs from this contract are applied |
+
+### Backfill
+
+`cmd/backfill` replays historical `Pawfund` logs with `eth_getLogs`, for example
+to catch up after the webhook was down or to load activity from before it was
+created. It applies logs exactly like the webhook, so rerunning it is safe.
+
+```sh
+PAWFUND_START_BLOCK=<deployment block> go run ./cmd/backfill
+```
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | Same database as the API |
+| `CHAIN_RPC_URL` | yes | EVM JSON-RPC endpoint for the target chain |
+| `PAWFUND_ADDRESS` | yes | Deployed `Pawfund` contract |
+| `PAWFUND_START_BLOCK` | yes | First block to scan, normally the contract's deployment block |
+| `BACKFILL_TO_BLOCK` | no | Last block to scan; defaults to the chain head at start |
+| `BACKFILL_BLOCK_RANGE` | no | Blocks per `eth_getLogs` call; defaults to `200`, the public Base RPC cap |
+
+If a chunk fails after three fetch attempts, or a log cannot be applied, the
+command exits with the block to resume from.
 
 ### Deployer configuration
 
